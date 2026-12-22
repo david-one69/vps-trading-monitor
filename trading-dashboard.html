@@ -331,6 +331,27 @@ footer{text-align:center;padding:28px;color:var(--text3);font-size:10px;border-t
 }
 .date-apply:hover{background:var(--accent2);}
 .pill-btn.active-custom{background:rgba(240,165,0,.14);color:var(--accent);border:1px solid rgba(240,165,0,.28);font-family:'JetBrains Mono',monospace;}
+/* ── Rinomina EA + indice EA (v5.1.0) ─────────────────────────────────── */
+.ea-edit-btn{background:none;border:1px solid transparent;color:var(--text3);cursor:pointer;font-size:11px;padding:0 5px;border-radius:4px;margin-left:6px;transition:all .15s;vertical-align:middle;line-height:18px;}
+.ea-edit-btn:hover{color:var(--accent);border-color:rgba(240,165,0,.4);background:rgba(240,165,0,.08);}
+.loc-chip{display:inline-flex;align-items:center;font-family:'JetBrains Mono',monospace;font-size:9px;padding:1px 6px;border-radius:4px;background:var(--bg3);border:1px solid var(--border2);color:var(--text2);white-space:nowrap;}
+.loc-chip.live{border-color:rgba(0,217,126,.3);color:var(--live);}
+.loc-chip.demo{border-color:rgba(157,127,255,.3);color:var(--demo);}
+.loc-chip.arch{opacity:.45;text-decoration:line-through;}
+.ea-status{font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:700;padding:1px 6px;border-radius:4px;white-space:nowrap;border:1px solid var(--border2);}
+.ea-status.active{background:rgba(0,217,126,.1);color:var(--green);border-color:rgba(0,217,126,.3);}
+.ea-status.idle{background:var(--bg3);color:var(--text3);}
+.ea-status.archived{background:rgba(150,150,170,.12);color:var(--text2);}
+.sp-filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:-6px 0 14px;}
+.sp-check{font-size:11px;color:var(--text2);display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none;}
+.sp-ea{padding:9px 0;border-bottom:1px solid rgba(29,33,64,.7);}
+.sp-ea:last-child{border-bottom:none;}
+.sp-ea-top{display:grid;grid-template-columns:90px 1fr 32px;align-items:center;gap:8px;}
+.sp-ea-meta{margin:6px 0 0 98px;display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-size:10px;color:var(--text3);}
+.sp-count{font-size:9px;opacity:.75;margin-left:3px;}
+.rename-panel{width:560px;}
+.rn-info{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:11px;color:var(--text3);line-height:1.6;}
+@media(max-width:700px){.sp-ea-top{grid-template-columns:64px 1fr 28px;}.sp-ea-meta{margin-left:0;}}
 
 </style>
 </head>
@@ -457,7 +478,7 @@ footer{text-align:center;padding:28px;color:var(--text3);font-size:10px;border-t
   <div class="ea-modal">
     <div class="ea-modal-head">
       <div>
-        <div class="ea-modal-title" id="eaModalTitle">—</div>
+        <div class="ea-modal-title"><span id="eaModalTitle">—</span><button class="ea-edit-btn" onclick="openRename(EAM.magic,event)" title="Rinomina EA">✏️</button></div>
         <div class="ea-modal-sub" id="eaModalSub">—</div>
       </div>
       <button class="ea-modal-close" onclick="closeEAModal()">✕</button>
@@ -514,11 +535,20 @@ footer{text-align:center;padding:28px;color:var(--text3);font-size:10px;border-t
 <div class="overlay" id="settingsOverlay" onclick="if(event.target===this)closeSettings()">
   <div class="settings-panel">
     <div class="sp-head">
-      <div><h2>⚙ Gestione Nomi EA</h2><p>Modifica i nomi per ogni Magic Number · salvati nel browser</p></div>
+      <div><h2>⚙ Gestione Nomi EA</h2><p>Una riga per EA (magic number) · dove gira, stato e ultimo trade · nomi sincronizzati su tutti i dispositivi</p></div>
       <button class="sp-close" onclick="closeSettings()">✕</button>
     </div>
     <div class="sp-body">
-      <input class="sp-search" type="text" placeholder="🔍 Cerca magic o nome..." oninput="buildSettings(this.value)"/>
+      <input class="sp-search" id="spSearch" type="text" placeholder="🔍 Cerca per nome, magic, VPS, numero conto o broker..." oninput="spFilter.q=this.value;buildSettings()"/>
+      <div class="sp-filters">
+        <div class="pill-group" id="spStatusGroup">
+          <button class="pill-btn" data-st="active"   onclick="setSpStatus(this)">🟢 Attivi<span class="sp-count"></span></button>
+          <button class="pill-btn" data-st="idle"     onclick="setSpStatus(this)">⚪ Fermi<span class="sp-count"></span></button>
+          <button class="pill-btn" data-st="archived" onclick="setSpStatus(this)">📁 Archiviati<span class="sp-count"></span></button>
+          <button class="pill-btn" data-st="all"      onclick="setSpStatus(this)">Tutti<span class="sp-count"></span></button>
+        </div>
+        <label class="sp-check"><input type="checkbox" id="spUnnamed" onchange="spFilter.unnamed=this.checked;buildSettings()"> Solo senza nome personalizzato</label>
+      </div>
       <div id="spContent"></div>
     </div>
     <div class="sp-foot">
@@ -529,6 +559,26 @@ footer{text-align:center;padding:28px;color:var(--text3);font-size:10px;border-t
       </div>
       <span class="save-ok" id="saveOk">✓ Salvato!</span>
       <button class="btn-save-all" onclick="saveAllNames()">💾 Salva tutto</button>
+    </div>
+  </div>
+</div>
+<!-- ── Rinomina singolo EA (v5.1.0) ─────────────────────────────────────── -->
+<div class="overlay" id="renameOverlay" style="z-index:600" onclick="if(event.target===this)closeRename()">
+  <div class="settings-panel rename-panel">
+    <div class="sp-head">
+      <div><h2>✏️ Rinomina EA</h2><p id="rnSub">Magic —</p></div>
+      <button class="sp-close" onclick="closeRename()">✕</button>
+    </div>
+    <div class="sp-body">
+      <div class="rn-info" id="rnInfo"></div>
+      <input class="sp-search" id="rnInput" type="text" style="margin:14px 0 0" onkeydown="if(event.key==='Enter')saveRename();if(event.key==='Escape')closeRename();"/>
+    </div>
+    <div class="sp-foot">
+      <button class="btn-reset-all" onclick="resetRename()">Ripristina nome originale</button>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button class="btn-io" onclick="closeRename()">Annulla</button>
+        <button class="btn-save-all" onclick="saveRename()">💾 Salva</button>
+      </div>
     </div>
   </div>
 </div>
@@ -549,7 +599,7 @@ footer{text-align:center;padding:28px;color:var(--text3);font-size:10px;border-t
 </div>
 <script>
 const SERVER_URL="https://vps-trading-monitor.onrender.com";
-const APP_VERSION="5.0.2";
+const APP_VERSION="5.1.0";
 const REFRESH_MS=60000;
 // Pausa notturna: deve corrispondere a quiet_hours del sender (CONFIG).
 // In questa fascia la dashboard NON fa refresh automatico (Render puo' dormire
@@ -1332,9 +1382,10 @@ function renderRanking(){
   });
   if(!rnk.length){document.getElementById('eaRanking').innerHTML='<div class="state-box"><span>Nessun dato disponibile.</span></div>';return;}
   eaRankingCache=rnk;
+  const eIdx=buildEAIndex();
   const rows=rnk.map((e,i)=>`<tr style="cursor:pointer" onclick="openEAModal(${e.magic},'${e.name.replace(/'/g,"\\'")}')">
     <td><span class="rank-num">${i+1}</span></td>
-    <td><div class="rank-name">${e.name}</div><div class="rank-magic">Magic: ${e.magic}</div></td>
+    <td><div class="rank-name">${e.name}<button class="ea-edit-btn" onclick="openRename(${e.magic},event)" title="Rinomina EA">✏️</button></div><div class="rank-magic">Magic: ${e.magic}${eaVpsList(eIdx[e.magic])}</div></td>
     <td class="td-r" style="color:var(--text)">${e.trades}</td>
     <td><div class="rank-wr-wrap"><div class="rank-wr-bar"><div class="rank-wr-fill" style="width:${e.wr}%;background:${wrColor(e.wr)}"></div></div><span style="font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:700;color:${wrColor(e.wr)};width:38px;text-align:right">${e.wr.toFixed(1)}%</span></div></td>
     <td class="td-r"><span class="pf-pill ${pfCls(e.pf)}">${e.pf>=99?'∞':e.pf.toFixed(2)}</span></td>
@@ -1479,7 +1530,7 @@ function renderEATable(eas, trades, vn, an, currency){
     `<tr class="${on?'':'disabled'}">
       <td><button class="ea-toggle ${on?'on':''}" onclick="toggleEA('${vn}',${an},${ea.magic},this)"></button></td>
       <td style="cursor:pointer" onclick="openEAModal(${ea.magic},'${getEAName(ea.magic,ea.name).replace(/'/g,"\'")}')">
-        <div class="ea-name" style="color:var(--text2)">${getEAName(ea.magic,ea.name)}</div>
+        <div class="ea-name" style="color:var(--text2)">${getEAName(ea.magic,ea.name)}<button class="ea-edit-btn" onclick="openRename(${ea.magic},event)" title="Rinomina EA">✏️</button></div>
         <div class="ea-magic-sub">Magic: ${ea.magic} &nbsp;·&nbsp; <span style="color:var(--accent);font-size:8px">▶ dettaglio</span></div>
       </td>
       <td><div class="wr-wrap"><div class="wr-bar"><div class="wr-fill" style="width:${s.wr}%;background:${wrColor(s.wr)}"></div></div><span class="wr-val" style="color:${wrColor(s.wr)}">${s.wr.toFixed(0)}%</span></div></td>
@@ -1561,7 +1612,9 @@ function openEAModal(magic, name){
   document.getElementById('eaDateFrom').value='';
   document.getElementById('eaDateTo').value='';
   document.getElementById('eaModalTitle').textContent=name;
-  document.getElementById('eaModalSub').textContent='Magic: '+magic;
+  // Sottotitolo: magic + nome originale MetaTrader + dove gira (v5.1.0)
+  const eInfo=buildEAIndex()[magic];
+  document.getElementById('eaModalSub').innerHTML=`<div class="rn-info" style="font-size:10px;margin-top:4px">Magic: ${magic}${eInfo?' &nbsp; '+eaMetaHTML(eInfo):''}</div>`;
   document.getElementById('eaModalOverlay').classList.add('open');
   renderEAModal();
 }
@@ -1683,79 +1736,165 @@ function renderEAModal(){
   }
 }
 
-function openSettings(){buildSettings("");document.getElementById("settingsOverlay").classList.add("open");}
-function closeSettings(){document.getElementById("settingsOverlay").classList.remove("open");}
+// ══════════════════════════════════════════════════════════════
+//  INDICE EA (v5.1.0) — una voce per magic number, con:
+//  nome originale MetaTrader, dove gira (VPS/conto), ultimo trade, stato
+// ══════════════════════════════════════════════════════════════
+const EA_ACTIVE_DAYS = 30;   // "Attivo" = almeno un trade negli ultimi N giorni su un conto NON archiviato
+let eaIndexCache = {};
+function escH(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function fmtD(ts){ return ts ? new Date(ts*1000).toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit',year:'2-digit'}) : '—'; }
 
-function buildSettings(filter){
-  const f=filter.toLowerCase(), groups={};
+function buildEAIndex(){
+  const idx = {};
+  const now = Math.floor(Date.now()/1000);
+  const get = m => idx[m] || (idx[m] = {magic:m, origNames:new Set(), locs:[], lastAny:0, lastActive:0, trades:0, status:'idle'});
   rawData.forEach(vps=>{
     (vps.accounts||[]).forEach(acc=>{
-      const key=`${vps.vps_name} — #${acc.account_number} (${acc.broker||''}) [${acc.mode.toUpperCase()}]`;
-      if(!groups[key]) groups[key]=[];
-      (acc.eas||[]).forEach(ea=>{
-        if(!groups[key].find(e=>e.magic===ea.magic))
-          groups[key].push({magic:ea.magic, autoName:ea.name||("EA #"+ea.magic)});
+      const arch = isArchived(vps.vps_name, acc.account_number);
+      const per = {};
+      (acc.trades||[]).forEach(t=>{ const p = per[t.m] || (per[t.m]={n:0,last:0}); p.n++; if(t.t>p.last) p.last=t.t; });
+      const magics = new Set((acc.eas||[]).map(e=>e.magic));
+      Object.keys(per).forEach(m=>magics.add(parseInt(m,10)));
+      magics.forEach(m=>{
+        const e = get(m);
+        const eaObj = (acc.eas||[]).find(x=>x.magic===m);
+        // Nome come appare sul grafico MT ("EA_Magic_xxx" = nome non rilevato dall'EA Reporter)
+        if(eaObj && eaObj.name && !/^EA_Magic_/.test(eaObj.name)) e.origNames.add(eaObj.name);
+        const p = per[m] || {n:0,last:0};
+        e.locs.push({vps:vps.vps_name, acc:acc.account_number, broker:acc.broker||'', terminal:acc.terminal||'MT4',
+                     category:getAccountCategory(acc), archived:arch, trades:p.n, last:p.last});
+        e.trades += p.n;
+        if(p.last > e.lastAny) e.lastAny = p.last;
+        if(!arch && p.last > e.lastActive) e.lastActive = p.last;
       });
     });
   });
-  // Aggiungi magic dei default non ancora ricevuti
-  const known=new Set(Object.values(groups).flat().map(e=>e.magic));
-  const extra="Magic configurati (non ancora ricevuti)";
-  Object.entries(EA_DEFAULTS).forEach(([m,n])=>{
-    if(!known.has(parseInt(m))){
-      if(!groups[extra]) groups[extra]=[];
-      groups[extra].push({magic:parseInt(m), autoName:n});
-    }
+  Object.values(idx).forEach(e=>{
+    if(e.locs.length && e.locs.every(l=>l.archived)) e.status = 'archived';
+    else if(e.lastActive && now - e.lastActive <= EA_ACTIVE_DAYS*86400) e.status = 'active';
+    else e.status = 'idle';
   });
-  let html="";
-  Object.entries(groups).forEach(([gName,eas])=>{
-    const rows=eas.filter(ea=>{
-      if(!f) return true;
-      const name=getEAName(ea.magic, ea.autoName);
-      return String(ea.magic).includes(f)||name.toLowerCase().includes(f);
-    });
-    if(!rows.length) return;
-    html+=`<div class="sp-group"><div class="sp-group-title">${gName}</div>`;
-    rows.forEach(ea=>{
-      const k=String(ea.magic);
-      const cur=userNames[k]||EA_DEFAULTS[ea.magic]||ea.autoName;
-      const def=EA_DEFAULTS[ea.magic]||ea.autoName;
-      const modified=(cur!==def);
-      html+=`<div class="sp-row">
-        <span class="sp-magic">${ea.magic}</span>
+  // Magic previsti in EA_DEFAULTS ma mai ricevuti da nessuna VPS
+  Object.keys(EA_DEFAULTS).forEach(m=>{
+    const mi = parseInt(m,10);
+    if(!idx[mi]){ const e = get(mi); e.status = 'missing'; }
+  });
+  eaIndexCache = idx;
+  return idx;
+}
+
+// Nome "di fabbrica" di un EA: default del codice, altrimenti nome MT, altrimenti "EA #magic"
+function defaultEAName(m, e){
+  e = e || eaIndexCache[m];
+  if(EA_DEFAULTS[m]) return EA_DEFAULTS[m];
+  if(e && e.origNames.size) return [...e.origNames][0];
+  return 'EA #'+m;
+}
+function eaStatusBadge(e){
+  if(e.status==='active')   return `<span class="ea-status active" title="Almeno un trade negli ultimi ${EA_ACTIVE_DAYS} giorni su un conto non archiviato">🟢 Attivo</span>`;
+  if(e.status==='archived') return `<span class="ea-status archived" title="Presente solo su conti archiviati">📁 Solo archiviati</span>`;
+  if(e.status==='missing')  return `<span class="ea-status idle" title="Previsto nei nomi di default ma mai ricevuto da nessuna VPS">⚫ Mai ricevuto</span>`;
+  const d = e.lastAny ? Math.floor((Date.now()/1000 - e.lastAny)/86400) : null;
+  return `<span class="ea-status idle" title="Nessun trade negli ultimi ${EA_ACTIVE_DAYS} giorni sui conti attivi">⚪ Fermo${d!==null?' da '+d+'g':''}</span>`;
+}
+function eaLocChips(e){
+  return [...e.locs]
+    .sort((a,b)=>(a.archived-b.archived)||(b.last-a.last))
+    .map(l=>`<span class="loc-chip ${l.archived?'arch':(l.category==='demo'?'demo':'live')}" title="${escH(l.broker)} · ${l.terminal} · ${l.trades} trade · ultimo ${fmtD(l.last)}${l.archived?' · ARCHIVIATO':''}">${escH(l.vps)} · #${l.acc} · ${String(l.category).toUpperCase()}</span>`)
+    .join('');
+}
+function eaMetaHTML(e){
+  const orig = [...e.origNames];
+  const origH = orig.length ? `<span title="Nome dell'EA sul grafico MetaTrader">MT: <b style="color:var(--text2);font-weight:600">${escH(orig.join(' / '))}</b></span>` : '';
+  const lastH = e.lastAny ? `<span>ultimo trade ${fmtD(e.lastAny)} · ${e.trades} trade</span>` : '';
+  return `${eaStatusBadge(e)} ${origH} ${eaLocChips(e)} ${lastH}`;
+}
+// Elenco breve delle VPS (conti non archiviati) per la classifica
+function eaVpsList(e){
+  if(!e) return '';
+  const v = [...new Set(e.locs.filter(l=>!l.archived).map(l=>l.vps))].sort();
+  return v.length ? ' · '+v.join(', ') : '';
+}
+
+// ══════════════════════════════════════════════════════════════
+//  PANNELLO NOMI EA (v5.1.0) — una riga per EA, filtri per stato
+// ══════════════════════════════════════════════════════════════
+const spFilter = {status:'active', unnamed:false, q:''};
+let pendingNames = {};   // modifiche non ancora salvate: sopravvivono al cambio filtro
+const SP_ORDER = {active:0, idle:1, missing:2, archived:3};
+
+function openSettings(){
+  pendingNames = {};
+  const s = document.getElementById('spSearch'); if(s) s.value = spFilter.q;
+  const u = document.getElementById('spUnnamed'); if(u) u.checked = spFilter.unnamed;
+  buildSettings();
+  document.getElementById("settingsOverlay").classList.add("open");
+}
+function closeSettings(){document.getElementById("settingsOverlay").classList.remove("open");}
+function setSpStatus(btn){ spFilter.status = btn.dataset.st; buildSettings(); }
+
+function buildSettings(){
+  const idx = buildEAIndex();
+  const q = (spFilter.q||'').trim().toLowerCase();
+  // 1) ricerca + "senza nome" (valgono per tutti gli stati, così i contatori sono coerenti)
+  const base = Object.values(idx).filter(e=>{
+    const k = String(e.magic);
+    if(spFilter.unnamed && userNames[k]) return false;
+    if(!q) return true;
+    const hay = [k, getEAName(e.magic, defaultEAName(e.magic,e)), ...e.origNames,
+                 ...e.locs.map(l=>`${l.vps} #${l.acc} ${l.acc} ${l.broker} ${l.category} ${l.terminal}`)].join(' ').toLowerCase();
+    return hay.includes(q);
+  });
+  const inStatus = (e,st) => st==='all' || e.status===st;   // 'Mai ricevuto' compare solo in Tutti
+  // 2) pill stato + contatori
+  document.querySelectorAll('#spStatusGroup .pill-btn').forEach(b=>{
+    const st = b.dataset.st;
+    b.className = 'pill-btn' + (st===spFilter.status ? (st==='all'?' active-both':' active-time') : '');
+    const c = b.querySelector('.sp-count'); if(c) c.textContent = ' '+base.filter(e=>inStatus(e,st)).length;
+  });
+  const rows = base.filter(e=>inStatus(e,spFilter.status))
+    .sort((a,b)=>(SP_ORDER[a.status]-SP_ORDER[b.status]) || (b.lastAny-a.lastAny) || (a.magic-b.magic));
+  const html = rows.map(e=>{
+    const k = String(e.magic);
+    const def = defaultEAName(e.magic, e);
+    const cur = (k in pendingNames) ? pendingNames[k] : (userNames[k] || def);
+    const modified = cur !== def;
+    return `<div class="sp-ea">
+      <div class="sp-ea-top">
+        <span class="sp-magic">${e.magic}</span>
         <input class="sp-input${modified?' modified':''}" type="text"
-          data-magic="${k}"
-          data-default="${def.replace(/"/g,'&quot;')}"
-          value="${cur.replace(/"/g,'&quot;')}"
-          placeholder="${def}"
+          data-magic="${k}" data-default="${escH(def)}"
+          value="${escH(cur)}" placeholder="${escH(def)}"
           oninput="markMod(this)"/>
-        <button class="sp-clear" onclick="clearOne('${k}')" title="Ripristina">↩</button>
-      </div>`;
-    });
-    html+="</div>";
-  });
-  document.getElementById("spContent").innerHTML=html||
-    `<div style="color:var(--text3);padding:20px 0;font-size:12px">Nessun EA trovato.</div>`;
+        <button class="sp-clear" onclick="clearOne('${k}')" title="Ripristina nome originale">↩</button>
+      </div>
+      <div class="sp-ea-meta">${eaMetaHTML(e)}</div>
+    </div>`;
+  }).join('');
+  document.getElementById("spContent").innerHTML = html ||
+    `<div style="color:var(--text3);padding:20px 0;font-size:12px">Nessun EA con questi filtri.</div>`;
 }
 
 function markMod(inp){
+  pendingNames[inp.dataset.magic] = inp.value;
   inp.classList.toggle("modified", inp.value!==inp.dataset.default);
 }
 
 function clearOne(k){
   const inp=document.querySelector(`.sp-input[data-magic="${k}"]`);
-  if(inp){ inp.value=inp.dataset.default; inp.classList.remove("modified"); }
+  if(inp){ inp.value=inp.dataset.default; inp.classList.remove("modified"); pendingNames[k]=inp.value; }
 }
 
 function saveAllNames(){
-  document.querySelectorAll(".sp-input[data-magic]").forEach(inp=>{
-    const k=String(inp.dataset.magic);
-    const v=inp.value.trim();
-    const def=inp.dataset.default||'';
+  // Applica tutte le modifiche fatte nel pannello, anche quelle su righe ora nascoste da un filtro
+  Object.entries(pendingNames).forEach(([k,val])=>{
+    const v = String(val).trim();
+    const def = defaultEAName(parseInt(k,10));
     if(v && v!==def) userNames[k]=v;
-    else if(v===def)  delete userNames[k];
-    else if(!v)       delete userNames[k];
+    else delete userNames[k];
   });
+  pendingNames = {};
   // Salva locale (aggiorna anche il timestamp usato per la sync)
   saveNamesLocal();
   // Salva sul server in background (sincronizza tutti i dispositivi)
@@ -1766,9 +1905,56 @@ function saveAllNames(){
   renderAll();
 }
 
+// ══════════════════════════════════════════════════════════════
+//  RINOMINA SINGOLO EA (v5.1.0) — matita ✏️ in classifica, tabelle EA, dettaglio
+// ══════════════════════════════════════════════════════════════
+let rnMagic = null;
+function openRename(magic, ev){
+  if(ev){ ev.stopPropagation(); ev.preventDefault(); }
+  if(magic===null || magic===undefined) return;
+  rnMagic = magic;
+  const e = buildEAIndex()[magic];
+  const def = defaultEAName(magic, e);
+  document.getElementById('rnSub').textContent = 'Magic '+magic + (userNames[String(magic)] ? ' · nome originale: '+def : '');
+  document.getElementById('rnInfo').innerHTML = e ? eaMetaHTML(e) : '';
+  const inp = document.getElementById('rnInput');
+  inp.value = userNames[String(magic)] || def;
+  inp.placeholder = def;
+  document.getElementById('renameOverlay').classList.add('open');
+  setTimeout(()=>{ inp.focus(); inp.select(); }, 60);
+}
+function closeRename(){ document.getElementById('renameOverlay').classList.remove('open'); rnMagic = null; }
+function saveRename(){
+  if(rnMagic===null) return;
+  const m = rnMagic, k = String(m);
+  const v = document.getElementById('rnInput').value.trim();
+  const def = defaultEAName(m);
+  if(v && v!==def) userNames[k] = v; else delete userNames[k];
+  delete pendingNames[k];
+  saveNamesLocal();
+  syncNamesToServer();
+  closeRename();
+  afterNameChange(m);
+}
+function resetRename(){
+  if(rnMagic===null) return;
+  document.getElementById('rnInput').value = defaultEAName(rnMagic);
+  saveRename();
+}
+function afterNameChange(m){
+  renderAll();
+  // Aggiorna il titolo del dettaglio EA se è aperto su questo magic
+  if(document.getElementById('eaModalOverlay').classList.contains('open') && EAM.magic===m){
+    EAM.name = getEAName(m, defaultEAName(m));
+    document.getElementById('eaModalTitle').textContent = EAM.name;
+  }
+  if(document.getElementById('settingsOverlay').classList.contains('open')) buildSettings();
+}
+
 function resetAllNames(){
   if(!confirm("Ripristinare tutti i nomi ai valori di default?")) return;
   userNames={};
+  pendingNames={};
   userNamesUpdatedAt = Date.now();
   localStorage.removeItem("eaNames");
   localStorage.setItem("eaNamesUpdatedAt", String(userNamesUpdatedAt));
